@@ -26,7 +26,7 @@
     </script>
 
     <style>
-        * {
+- {
             -webkit-tap-highlight-color: transparent;
             box-sizing: border-box;
         }
@@ -304,7 +304,7 @@
         </div>
     </div>
 
-    <!-- FULL SCREEN IMAGE PREVIEW MODAL (Triggers AdMob Interstitial) -->
+    <!-- FULL SCREEN IMAGE PREVIEW MODAL -->
     <div id="imagePreviewModal" class="fixed inset-0 bg-black/95 z-[120] hidden flex justify-center items-center backdrop-blur-md" onclick="closeImagePreview()">
         <button class="absolute top-8 right-5 text-white bg-white/20 h-10 w-10 rounded-full flex items-center justify-center hover:bg-white/40 transition-colors z-[130]">
             <i class="fas fa-times text-lg"></i>
@@ -364,10 +364,7 @@
     </div>
 
     <!-- WISHLIST SLIDE PANEL -->
-    <!-- Wishlist Overlay -->
     <div id="wishlistOverlay" class="fixed inset-0 bg-black/60 z-50 hidden modal-fade backdrop-blur-sm" onclick="closeWishlist()"></div>
-    
-    <!-- Wishlist Panel -->
     <div id="wishlistPanel" class="fixed top-0 right-0 h-full w-full sm:w-[400px] bg-brand-50 z-50 translate-x-full slide-up flex flex-col shadow-2xl">
         
         <!-- Header -->
@@ -391,7 +388,6 @@
         <div class="flex-1 overflow-y-auto p-4 pb-20 custom-scrollbar">
             <div id="wishlistItemsList" class="space-y-3"></div>
         </div>
-        
     </div>
 
     <!-- NAYA: Watch Ad Confirmation Modal (With Progress Counter) -->
@@ -403,7 +399,7 @@
             <h3 class="text-xl font-bold text-gray-900 mb-1 brand-font">Unlock More Slots!</h3>
             <p class="text-sm text-gray-500 mb-4">Aapki wishlist full ho gayi hai. 2 chhote video ads dekh kar 3 naye slots unlock karein.</p>
             
-            <!-- NAYA: PROGRESS TRACKER BOX -->
+            <!-- PROGRESS TRACKER BOX -->
             <div class="bg-gray-50 rounded-xl p-3 mb-5 border border-gray-100">
                 <div class="flex justify-between items-center mb-1.5">
                     <span class="text-xs font-bold text-gray-600 uppercase">Ads Watched</span>
@@ -646,7 +642,8 @@
         </div>
     </div>
 
-    <script>    
+    <script>
+        
         // =========================================================================
         // 🛍️ DATA: PRODUCTS (SIRF  PRODUCTS RAKHE HAIN, BAAKI NICHE PASTE KAR LO)
         // =========================================================================
@@ -5530,10 +5527,10 @@ const products = [
 ];
    
   
-        // =========================================================================
+       // =========================================================================
         // LOGIC & STATE
         // =========================================================================
-const ownerWhatsAppNumber = "919307632126"; 
+        const ownerWhatsAppNumber = "919307632126"; 
         const COD_BACKEND_URL = "https://script.google.com/macros/s/AKfycbyuT__B9JJDUZOoL_j6x5ocVGLrQbceyPY1CVV2mw8ukSM07LIJxUxNZQ6t0gyOsDx7/exec";
         const COD_ALLOWED_PIN = "445206";
         let isCodSubmitting = false;
@@ -5551,6 +5548,16 @@ const ownerWhatsAppNumber = "919307632126";
         let currentSelectedShadeId = null;
         let activeModals = [];
 
+        // --- OUT OF STOCK HELPERS ---
+        function isShadeOutOfStock(p, s) {
+            return p.inStock === false || (s && s.inStock === false);
+        }
+
+        function isProductOutOfStock(p) {
+            if (p.inStock === false) return true;
+            return p.shades && p.shades.length > 0 && p.shades.every(s => s.inStock === false);
+        }
+
         // Auto-sync fixed header spacer height
         function syncHeaderSpacer() {
             const header = document.getElementById('mainFixedHeader');
@@ -5560,6 +5567,22 @@ const ownerWhatsAppNumber = "919307632126";
             }
         }
         window.addEventListener('resize', syncHeaderSpacer);
+
+        // --- MOBILE RATE LIST TOGGLE ---
+        function toggleRateList() {
+            const list = document.getElementById('sideRateList');
+            if (!list) return;
+            if (list.classList.contains('hidden')) {
+                pushAppModal('ratelist');
+                list.classList.remove('hidden', 'lg:flex', 'sticky', 'rounded-3xl');
+                list.classList.add('flex', 'fixed', 'inset-0', 'z-[70]', 'w-full', 'h-full', 'rounded-none');
+                document.body.style.overflow = 'hidden';
+            } else {
+                list.classList.add('hidden', 'lg:flex', 'sticky', 'rounded-3xl');
+                list.classList.remove('flex', 'fixed', 'inset-0', 'z-[70]', 'w-full', 'h-full', 'rounded-none');
+                popAppModal('ratelist');
+            }
+        }
 
         // --- BOTTOM NAV ROUTING ---
         function navToHome() {
@@ -5581,207 +5604,201 @@ const ownerWhatsAppNumber = "919307632126";
             updateSearch(brandQuery);
         }
 
-// --- WISHLIST FUNCTIONALITY ---
-// Limit aur Ads Watched dono ko LocalStorage se nikalenge
-let wishlistLimit = parseInt(localStorage.getItem('alKaynat_WishlistLimit')) || 5;
-let adsWatched = parseInt(localStorage.getItem('alKaynat_AdsWatched')) || 0;
+        // --- WISHLIST FUNCTIONALITY ---
+        let wishlistLimit = parseInt(localStorage.getItem('alKaynat_WishlistLimit')) || 5;
+        let adsWatched = parseInt(localStorage.getItem('alKaynat_AdsWatched')) || 0;
 
-function toggleWishlist(event, productId) {
-    event.stopPropagation();
-    const index = wishlist.indexOf(productId);
+        function toggleWishlist(event, productId) {
+            event.stopPropagation();
+            const index = wishlist.indexOf(productId);
 
-    if (index > -1) {
-        wishlist.splice(index, 1);
-    } else {
-        if (wishlist.length >= wishlistLimit) {
-            requestLimitIncrease(); 
-            return; 
-        }
-        wishlist.push(productId);
-    }
-
-    localStorage.setItem('alKaynat_Wishlist', JSON.stringify(wishlist));
-    renderGrid(); 
-    updateWishlistBadge();
-
-    if (typeof currentOpenProductId !== 'undefined' && currentOpenProductId === productId) {
-        const btn = document.getElementById('pdWishlistBtn');
-        if(btn) {
-            if (wishlist.includes(productId)) {
-                btn.innerHTML = `<i class="fas fa-heart text-lg text-brand-600"></i>`;
+            if (index > -1) {
+                wishlist.splice(index, 1);
             } else {
-                btn.innerHTML = `<i class="far fa-heart text-lg text-gray-400"></i>`;
+                if (wishlist.length >= wishlistLimit) {
+                    requestLimitIncrease(); 
+                    return; 
+                }
+                wishlist.push(productId);
+            }
+
+            localStorage.setItem('alKaynat_Wishlist', JSON.stringify(wishlist));
+            renderGrid(); 
+            updateWishlistBadge();
+
+            if (typeof currentOpenProductId !== 'undefined' && currentOpenProductId === productId) {
+                const btn = document.getElementById('pdWishlistBtn');
+                if(btn) {
+                    if (wishlist.includes(productId)) {
+                        btn.innerHTML = `<i class="fas fa-heart text-lg text-brand-600"></i>`;
+                    } else {
+                        btn.innerHTML = `<i class="far fa-heart text-lg text-gray-400"></i>`;
+                    }
+                }
+            }
+
+            updateLimitTrackerUI();
+        }
+
+        function updateWishlistBadge() {
+            const navBadge = document.getElementById('navWishlistBadge');
+            if(navBadge) {
+                if(wishlist.length > 0) {
+                    navBadge.innerText = wishlist.length;
+                    navBadge.classList.remove('hidden');
+                } else {
+                    navBadge.classList.add('hidden');
+                }
             }
         }
-    }
 
-    updateLimitTrackerUI();
-}
-
-function updateWishlistBadge() {
-    const navBadge = document.getElementById('navWishlistBadge');
-    if(navBadge) {
-        if(wishlist.length > 0) {
-            navBadge.innerText = wishlist.length;
-            navBadge.classList.remove('hidden');
-        } else {
-            navBadge.classList.add('hidden');
+        function openWishlist() {
+            pushAppModal('wishlist');
+            document.getElementById('wishlistOverlay').classList.remove('hidden');
+            setTimeout(() => { document.getElementById('wishlistPanel').classList.remove('translate-x-full'); }, 10);
+            document.body.style.overflow = 'hidden';
+            renderWishlistUI();
+            updateLimitTrackerUI();
         }
-    }
-}
 
-function openWishlist() {
-    pushAppModal('wishlist');
-    document.getElementById('wishlistOverlay').classList.remove('hidden');
-    setTimeout(() => { document.getElementById('wishlistPanel').classList.remove('translate-x-full'); }, 10);
-    document.body.style.overflow = 'hidden';
-    renderWishlistUI();
-    updateLimitTrackerUI();
-}
+        function closeWishlist() {
+            document.getElementById('wishlistPanel').classList.add('translate-x-full');
+            setTimeout(() => { document.getElementById('wishlistOverlay').classList.add('hidden'); }, 300);
+            popAppModal('wishlist');
+        }
 
-function closeWishlist() {
-    document.getElementById('wishlistPanel').classList.add('translate-x-full');
-    setTimeout(() => { document.getElementById('wishlistOverlay').classList.add('hidden'); }, 300);
-    popAppModal('wishlist');
-}
+        function renderWishlistUI() {
+            const container = document.getElementById('wishlistItemsList');
+            container.innerHTML = '';
 
-function renderWishlistUI() {
-    const container = document.getElementById('wishlistItemsList');
-    container.innerHTML = '';
+            if(wishlist.length === 0) {
+                container.innerHTML = `<div class="text-center py-20 flex flex-col items-center"><div class="h-20 w-20 bg-white rounded-full flex items-center justify-center shadow-sm border border-brand-100 mb-4"><i class="far fa-heart text-4xl text-brand-200"></i></div><p class="text-gray-800 font-bold text-lg">Wishlist is empty</p><p class="text-gray-400 text-sm mt-1">Save your favorite items here.</p></div>`;
+                return;
+            }
 
-    if(wishlist.length === 0) {
-        container.innerHTML = `<div class="text-center py-20 flex flex-col items-center"><div class="h-20 w-20 bg-white rounded-full flex items-center justify-center shadow-sm border border-brand-100 mb-4"><i class="far fa-heart text-4xl text-brand-200"></i></div><p class="text-gray-800 font-bold text-lg">Wishlist is empty</p><p class="text-gray-400 text-sm mt-1">Save your favorite items here.</p></div>`;
-        return;
-    }
+            wishlist.forEach(id => {
+                const p = products.find(x => x.id === id); 
+                if(!p) return;
+                const isOos = isProductOutOfStock(p);
 
-    wishlist.forEach(id => {
-        const p = products.find(x => x.id === id); 
-        if(!p) return;
-
-        container.innerHTML += `
-            <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-brand-100 flex items-center justify-between cursor-pointer hover:shadow-md transition-all" onclick="closeWishlist(); setTimeout(() => openProductPage(${p.id}), 50);">
-                <div class="flex items-center space-x-3 w-3/4">
-                    <img src="${p.shades && p.shades[0] ? p.shades[0].images[0] : p.image}" class="h-14 w-14 object-contain rounded-xl border border-brand-50 bg-brand-50 p-1 shrink-0">
-                    <div class="min-w-0">
-                        <h4 class="text-sm font-bold text-gray-800 leading-tight line-clamp-1">${p.name}</h4>
-                        <span class="font-black text-brand-900 text-sm mt-1 block">₹${p.price} <span class="text-[10px] text-gray-400 line-through ml-1 font-normal">₹${p.oldPrice}</span></span>
+                container.innerHTML += `
+                    <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-brand-100 flex items-center justify-between cursor-pointer hover:shadow-md transition-all" onclick="closeWishlist(); setTimeout(() => openProductPage(${p.id}), 50);">
+                        <div class="flex items-center space-x-3 w-3/4">
+                            <img src="${p.shades && p.shades[0] ? p.shades[0].images[0] : p.image}" class="h-14 w-14 object-contain rounded-xl border border-brand-50 bg-brand-50 p-1 shrink-0 ${isOos ? 'opacity-50 grayscale-[40%]' : ''}">
+                            <div class="min-w-0">
+                                <h4 class="text-sm font-bold text-gray-800 leading-tight line-clamp-1">${p.name}</h4>
+                                <span class="font-black text-brand-900 text-sm mt-1 block">₹${p.price} <span class="text-[10px] text-gray-400 line-through ml-1 font-normal">₹${p.oldPrice}</span></span>
+                                ${isOos ? `<span class="inline-block mt-0.5 text-[9px] font-extrabold uppercase bg-red-100 text-red-600 px-1.5 py-0.5 rounded">Out of Stock</span>` : ''}
+                            </div>
+                        </div>
+                        <button onclick="toggleWishlist(event, ${p.id}); renderWishlistUI();" class="h-9 w-9 bg-brand-50 text-brand-600 rounded-xl flex items-center justify-center hover:bg-brand-100 shrink-0"><i class="fas fa-trash-alt text-xs"></i></button>
                     </div>
-                </div>
-                <button onclick="toggleWishlist(event, ${p.id}); renderWishlistUI();" class="h-9 w-9 bg-brand-50 text-brand-600 rounded-xl flex items-center justify-center hover:bg-brand-100 shrink-0"><i class="fas fa-trash-alt text-xs"></i></button>
-            </div>
-        `;
-    });
-}
+                `;
+            });
+        }
 
-// --- NAYA: ADS AUR LIMIT TRACKER KE FUNCTIONS ---
+        // --- ADS AUR LIMIT TRACKER KE FUNCTIONS ---
+        function updateLimitTrackerUI() {
+            const countDisplay = document.getElementById('wishlistCountDisplay');
+            const limitDisplay = document.getElementById('wishlistLimitDisplay');
+            if(countDisplay && limitDisplay) {
+                countDisplay.innerText = wishlist.length;
+                limitDisplay.innerText = wishlistLimit;
+            }
+        }
 
-function updateLimitTrackerUI() {
-    const countDisplay = document.getElementById('wishlistCountDisplay');
-    const limitDisplay = document.getElementById('wishlistLimitDisplay');
-    if(countDisplay && limitDisplay) {
-        countDisplay.innerText = wishlist.length;
-        limitDisplay.innerText = wishlistLimit;
-    }
-}
+        function updateAdProgressUI() {
+            const countElem = document.getElementById('adProgressCount');
+            const barElem = document.getElementById('adProgressBar');
+            if(countElem && barElem) {
+                countElem.innerText = adsWatched;
+                barElem.style.width = (adsWatched * 50) + '%'; 
+            }
+        }
 
-// Progress UI ko update karne ka naya function
-function updateAdProgressUI() {
-    const countElem = document.getElementById('adProgressCount');
-    const barElem = document.getElementById('adProgressBar');
-    if(countElem && barElem) {
-        countElem.innerText = adsWatched;
-        barElem.style.width = (adsWatched * 50) + '%'; 
-    }
-}
+        let isAdOpening = false;
+        let adSafetyTimer = null;
 
-let isAdOpening = false;
-let adSafetyTimer = null;
+        function requestLimitIncrease() {
+            updateAdProgressUI();
+            document.getElementById('adConfirmModal').classList.remove('hidden');
 
-function requestLimitIncrease() {
-    updateAdProgressUI(); // Kholne se pehle counter fresh kar lo
-    document.getElementById('adConfirmModal').classList.remove('hidden');
+            if (window.Android && window.Android.preloadRewardedAd) {
+                window.Android.preloadRewardedAd();
+            }
+        }
 
-    // Popup khulte hi naye APK mein Rewarded Ad silently preload ho jayega
-    if (window.Android && window.Android.preloadRewardedAd) {
-        window.Android.preloadRewardedAd();
-    }
-}
+        function closeAdModal() {
+            document.getElementById('adConfirmModal').classList.add('hidden');
+        }
 
-function closeAdModal() {
-    document.getElementById('adConfirmModal').classList.add('hidden');
-}
+        function confirmWatchAd(btn) {
+            if (isAdOpening) return;
 
-function confirmWatchAd(btn) {
-    if (isAdOpening) return;
+            if (!window.Android || !window.Android.preloadRewardedAd) {
+                closeAdModal();
+                watchRewardedAd();
+                return;
+            }
 
-    // Old APK safety: jinke paas purana app update hai, unke liye pehle jaisa hi chalega
-    if (!window.Android || !window.Android.preloadRewardedAd) {
-        closeAdModal();
-        watchRewardedAd();
-        return;
-    }
+            isAdOpening = true;
+            if (btn) {
+                btn.dataset.originalText = btn.innerText;
+                btn.innerText = "Loading Ad...";
+                btn.disabled = true;
+                window._activeAdBtn = btn;
+            }
 
-    // Naye APK mein jab tak ad screen par na khule, double-click block rahega
-    isAdOpening = true;
-    if (btn) {
-        btn.dataset.originalText = btn.innerText;
-        btn.innerText = "Loading Ad...";
-        btn.disabled = true;
-        window._activeAdBtn = btn;
-    }
+            clearTimeout(adSafetyTimer);
+            adSafetyTimer = setTimeout(onRewardedAdDone, 10000);
 
-    // Safety timer: slow net par callback miss ho toh 10 sec mein unlock ho jaye
-    clearTimeout(adSafetyTimer);
-    adSafetyTimer = setTimeout(onRewardedAdDone, 10000);
+            watchRewardedAd();
+        }
 
-    watchRewardedAd();
-}
+        function watchRewardedAd() {
+            if (window.Android && window.Android.showRewardedAd) {
+                window.Android.showRewardedAd();
+            } else {
+                onRewardedAdDone();
+                alert("Please use the official App to watch ads and unlock slots.");
+            }
+        }
 
-function watchRewardedAd() {
-    if (window.Android && window.Android.showRewardedAd) {
-        window.Android.showRewardedAd();
-    } else {
-        onRewardedAdDone();
-        alert("Please use the official App to watch ads and unlock slots.");
-    }
-}
+        function onRewardedAdDone() {
+            isAdOpening = false;
+            clearTimeout(adSafetyTimer);
 
-// Android se ad open hone ya fail hone par ye automatic call hoga
-function onRewardedAdDone() {
-    isAdOpening = false;
-    clearTimeout(adSafetyTimer);
+            if (window._activeAdBtn) {
+                window._activeAdBtn.innerText = window._activeAdBtn.dataset.originalText || "Watch Ad";
+                window._activeAdBtn.disabled = false;
+                window._activeAdBtn = null;
+            }
 
-    if (window._activeAdBtn) {
-        window._activeAdBtn.innerText = window._activeAdBtn.dataset.originalText || "Watch Ad";
-        window._activeAdBtn.disabled = false;
-        window._activeAdBtn = null;
-    }
+            closeAdModal();
+        }
 
-    closeAdModal();
-}
+        function rewardedAdWatched() {
+            adsWatched++;
+            localStorage.setItem('alKaynat_AdsWatched', adsWatched);
+            updateAdProgressUI();
 
-function rewardedAdWatched() {
-    adsWatched++;
-    localStorage.setItem('alKaynat_AdsWatched', adsWatched);
-    updateAdProgressUI();
+            if (adsWatched >= 2) {
+                wishlistLimit += 3;
+                adsWatched = 0;
 
-    if (adsWatched >= 2) {
-        wishlistLimit += 3;
-        adsWatched = 0;
+                localStorage.setItem('alKaynat_WishlistLimit', wishlistLimit);
+                localStorage.setItem('alKaynat_AdsWatched', adsWatched);
 
-        localStorage.setItem('alKaynat_WishlistLimit', wishlistLimit);
-        localStorage.setItem('alKaynat_AdsWatched', adsWatched);
+                updateLimitTrackerUI();
+                updateAdProgressUI();
+                alert(`Congratulations! 🎉 Aapne 2 ads dekh liye. Ab aapki wishlist limit ${wishlistLimit} ho gayi hai.`);
+            } else {
+                requestLimitIncrease();
+            }
+        }
 
-        updateLimitTrackerUI();
-        updateAdProgressUI();
-        alert(`Congratulations! 🎉 Aapne 2 ads dekh liye. Ab aapki wishlist limit ${wishlistLimit} ho gayi hai.`);
-    } else {
-        // 1st ad ke baad popup wapas khulega aur 2nd ad bhi automatically preload ho jayega
-        requestLimitIncrease();
-    }
-}
         // --- SEARCH FUNCTIONALITY ---
-function updateSearch(query) {
+        function updateSearch(query) {
             currentSearchQuery = query.toLowerCase();
             const mainSearch = document.getElementById('mainSearchInput');
             const sideSearch = document.getElementById('sideSearchInput');
@@ -5797,20 +5814,17 @@ function updateSearch(query) {
             
             renderGrid(); 
             
-            // NAYA CHANGE: Search karte waqt app ko hang hone se bachane ke liye delay
             setTimeout(() => {
                 renderRateList();
             }, 300); 
         }
 
-function getFilteredProducts() {
+        function getFilteredProducts() {
             if (!currentSearchQuery) return products;
             
-            // Search query me se space hata dete hain ('forever 52' ban jayega 'forever52')
             const queryWithoutSpace = currentSearchQuery.replace(/\s+/g, '');
 
             return products.filter(p => {
-                // Product ke naam aur desc me se bhi space hata kar check karenge
                 const pName = p.name.toLowerCase().replace(/\s+/g, '');
                 const pDesc = p.desc.toLowerCase().replace(/\s+/g, '');
                 
@@ -5821,12 +5835,15 @@ function getFilteredProducts() {
                 return matchName || matchDesc || matchShade;
             });
         }
-        // --- GRID RENDERING (PROGRESSIVE LOADING / ANTI-HANG) ---
+
+        // --- GRID RENDERING (PROGRESSIVE LOADING / ANTI-HANG + OUT OF STOCK) ---
+        let activeRenderToken = 0;
+
         function renderGrid() {
             const container = document.getElementById('productContainer');
             const countBadge = document.getElementById('productCountBadge');
+            const myToken = ++activeRenderToken;
             
-            // Container ko saaf karna
             container.innerHTML = '';
             
             const productsToRender = getFilteredProducts();
@@ -5841,16 +5858,19 @@ function getFilteredProducts() {
             }
 
             let currentIndex = 0;
-            const batchSize = 20; // Ek baar mein sirf 20 items draw honge
+            const batchSize = 20;
 
-            // Ye function recursive hai, jo array ko chote hisso mein todega
             function loadNextBatch() {
+                if (myToken !== activeRenderToken) return;
                 let gridHTML = "";
                 const currentBatch = productsToRender.slice(currentIndex, currentIndex + batchSize);
                 
                 currentBatch.forEach(p => {
+                    const isOos = isProductOutOfStock(p);
                     let btnHTML = "";
-                    if (p.shades.length > 1) {
+                    if (isOos) {
+                        btnHTML = `<button disabled onclick="event.stopPropagation();" class="bg-gray-200 text-gray-500 rounded-xl w-full h-8 font-extrabold text-[9px] uppercase cursor-not-allowed flex items-center justify-center">Out of Stock</button>`;
+                    } else if (p.shades.length > 1) {
                         btnHTML = `<button onclick="openProductPage(${p.id}); event.stopPropagation();" class="border border-brand-900 text-brand-900 bg-brand-50/60 hover:bg-brand-900 hover:text-white rounded-xl w-full h-8 font-extrabold text-[10px] uppercase shadow-sm transition-colors flex items-center justify-center">Select Shade</button>`;
                     } else {
                         const singleShadeId = p.shades[0].id;
@@ -5873,14 +5893,17 @@ function getFilteredProducts() {
 
                     gridHTML += `
                         <div class="os-card bg-white p-3 rounded-2xl shadow-sm hover:shadow-md border border-brand-100/80 flex flex-col relative overflow-hidden group cursor-pointer" onclick="openProductPage(${p.id})">
-                            <div class="absolute top-2.5 left-2.5 bg-emerald-600 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-md z-10 uppercase tracking-wider shadow-sm">${discount}% OFF</div>
+                            ${isOos
+                                ? `<div class="absolute top-2.5 left-2.5 bg-red-600 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-md z-10 uppercase tracking-wider shadow-sm">OUT OF STOCK</div>`
+                                : `<div class="absolute top-2.5 left-2.5 bg-emerald-600 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-md z-10 uppercase tracking-wider shadow-sm">${discount}% OFF</div>`
+                            }
                             
                             <div class="absolute top-2.5 right-2.5 z-10 bg-white/90 backdrop-blur-sm h-7 w-7 rounded-full flex items-center justify-center shadow-sm cursor-pointer border border-brand-50" onclick="toggleWishlist(event, ${p.id})">
                                 <i class="${isWishlisted ? 'fas text-brand-600' : 'far text-gray-400'} fa-heart text-sm transition-colors"></i>
                             </div>
 
                             <div class="h-36 w-full bg-brand-50/60 rounded-xl mb-2.5 overflow-hidden flex items-center justify-center p-2.5 relative">
-                                <img src="${displayImage}" loading="lazy" class="h-full w-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-500">
+                                <img src="${displayImage}" loading="lazy" class="h-full w-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-500 ${isOos ? 'opacity-50 grayscale-[40%]' : ''}">
                             </div>
                             <span class="text-[9px] font-extrabold uppercase tracking-wider text-brand-500 mb-0.5">${shadeText}</span>
                             <h4 class="font-bold text-xs sm:text-sm text-brand-900 leading-snug mb-2 line-clamp-2 min-h-[2.25rem]">${p.name}</h4>
@@ -5894,25 +5917,24 @@ function getFilteredProducts() {
                         </div>`;
                 });
                 
-                // Screen par naye products chipkana
                 container.insertAdjacentHTML('beforeend', gridHTML);
                 currentIndex += batchSize;
 
-                // Agar list mein aur products baaki hain, toh unko browser ki agli cycle mein load karna
                 if (currentIndex < productsToRender.length) {
                     requestAnimationFrame(() => {
-                        setTimeout(loadNextBatch, 50); // 50 milliseconds ka gap taaki UI freeze na ho
+                        setTimeout(loadNextBatch, 50);
                     });
                 }
             }
 
-            // Rendering shuru karna
             loadNextBatch();
         }
-        // --- SIDE RATE LIST (ANTI-HANG) ---
-function renderRateList() {
+
+        // --- SIDE RATE LIST (ANTI-HANG + OUT OF STOCK) ---
+        function renderRateList() {
             const container = document.getElementById('rateListContainer');
             const productsToRender = getFilteredProducts();
+            const queryWithoutSpace = currentSearchQuery.replace(/\s+/g, '');
 
             if(productsToRender.length === 0) {
                 container.innerHTML = `<div class="text-center py-8 text-brand-300 text-xs font-bold w-full">No matching items.</div>`;
@@ -5921,16 +5943,24 @@ function renderRateList() {
                 
                 productsToRender.forEach(p => {
                     p.shades.forEach(s => {
-                        if (currentSearchQuery && !p.name.toLowerCase().includes(currentSearchQuery) && !s.name.toLowerCase().includes(currentSearchQuery) && !p.desc.toLowerCase().includes(currentSearchQuery)) return; 
+                        if (
+                            queryWithoutSpace &&
+                            !p.name.toLowerCase().replace(/\s+/g, '').includes(queryWithoutSpace) &&
+                            !s.name.toLowerCase().replace(/\s+/g, '').includes(queryWithoutSpace) &&
+                            !p.desc.toLowerCase().replace(/\s+/g, '').includes(queryWithoutSpace)
+                        ) return; 
                         
+                        const shadeOos = isShadeOutOfStock(p, s);
                         const qty = cart[s.id] ? cart[s.id].quantity : 0;
-                        let btnHTML = qty > 0 
-                            ? `<div class="bg-brand-900 text-white rounded-lg flex justify-between items-center w-16 h-7 px-1 font-bold shadow-sm">
-                                   <button onclick="updateCart(event, ${p.id}, '${s.id}', -1)" class="px-1.5 hover:bg-brand-800 text-sm">-</button>
-                                   <span class="text-xs">${qty}</span>
-                                   <button onclick="updateCart(event, ${p.id}, '${s.id}', 1)" class="px-1.5 hover:bg-brand-800 text-sm">+</button>
-                               </div>`
-                            : `<button onclick="updateCart(event, ${p.id}, '${s.id}', 1)" class="border border-brand-200 text-brand-900 bg-brand-50/50 hover:bg-brand-900 hover:text-white rounded-lg w-16 h-7 font-extrabold text-[10px] uppercase transition-colors">Add</button>`;
+                        let btnHTML = shadeOos
+                            ? `<button disabled class="bg-gray-100 text-gray-400 border border-gray-200 rounded-lg w-16 h-7 font-extrabold text-[9px] uppercase cursor-not-allowed">Sold Out</button>`
+                            : (qty > 0 
+                                ? `<div class="bg-brand-900 text-white rounded-lg flex justify-between items-center w-16 h-7 px-1 font-bold shadow-sm">
+                                       <button onclick="updateCart(event, ${p.id}, '${s.id}', -1)" class="px-1.5 hover:bg-brand-800 text-sm">-</button>
+                                       <span class="text-xs">${qty}</span>
+                                       <button onclick="updateCart(event, ${p.id}, '${s.id}', 1)" class="px-1.5 hover:bg-brand-800 text-sm">+</button>
+                                   </div>`
+                                : `<button onclick="updateCart(event, ${p.id}, '${s.id}', 1)" class="border border-brand-200 text-brand-900 bg-brand-50/50 hover:bg-brand-900 hover:text-white rounded-lg w-16 h-7 font-extrabold text-[10px] uppercase transition-colors">Add</button>`);
 
                         const activePrice = s.price ? s.price : p.price;
 
@@ -5938,7 +5968,7 @@ function renderRateList() {
                             <div class="flex items-center justify-between p-2 hover:bg-brand-50 rounded-xl border border-brand-50 transition-colors cursor-pointer bg-white" onclick="openProductPage(${p.id}, '${s.id}')">
                                 <div class="flex items-center space-x-2.5 min-w-0 flex-1 pr-2">
                                     <div class="h-10 w-10 bg-brand-50 rounded-lg border border-brand-100 p-0.5 shrink-0">
-                                        <img src="${s.images[0]}" loading="lazy" class="h-full w-full object-contain mix-blend-multiply">
+                                        <img src="${s.images[0]}" loading="lazy" class="h-full w-full object-contain mix-blend-multiply ${shadeOos ? 'opacity-50 grayscale-[40%]' : ''}">
                                     </div>
                                     <div class="truncate">
                                         <h4 class="text-xs font-bold text-gray-800 truncate">${p.name}</h4>
@@ -5958,6 +5988,7 @@ function renderRateList() {
             for(let sId in cart) { totalSelected += cart[sId].quantity; }
             document.getElementById('sideListSelectedCount').innerText = totalSelected;
         }
+
         // --- PRODUCT PAGE & SHADE SELECTION ---
         let openProductPage = function(productId, shadeId = null) {
             pushAppModal('product'); 
@@ -5968,7 +5999,6 @@ function renderRateList() {
             document.getElementById('pdTitle').innerText = p.name;
             document.getElementById('pdPrice').innerText = "₹" + p.price;
             document.getElementById('pdOldPrice').innerText = "₹" + p.oldPrice;
-            document.getElementById('pdDiscountTag').innerText = Math.round(((p.oldPrice - p.price) / p.oldPrice) * 100) + "% OFF";
             document.getElementById('pdDesc').innerText = p.desc;
 
             const pdWishlistBtn = document.getElementById('pdWishlistBtn');
@@ -5985,7 +6015,8 @@ function renderRateList() {
             if(p.shades.length > 1) {
                 document.getElementById('shadeSelectorSection').classList.remove('hidden');
                 p.shades.forEach(s => { 
-                    swatchesContainer.innerHTML += `<div id="swatch-${s.id}" onclick="selectShade('${s.id}')" class="w-9 h-9 rounded-full cursor-pointer transition-all border border-gray-300 shadow-sm" style="background-color: ${s.color};" title="${s.name}"></div>`; 
+                    const shadeOos = isShadeOutOfStock(p, s);
+                    swatchesContainer.innerHTML += `<div id="swatch-${s.id}" onclick="selectShade('${s.id}')" class="relative w-9 h-9 rounded-full cursor-pointer transition-all border border-gray-300 shadow-sm ${shadeOos ? 'opacity-45' : ''}" style="background-color: ${s.color};" title="${s.name}${shadeOos ? ' (Out of Stock)' : ''}">${shadeOos ? '<span class="absolute inset-0 flex items-center justify-center"><span class="w-full h-[2px] bg-red-600 rotate-45 block"></span></span>' : ''}</div>`; 
                 });
             } else {
                 document.getElementById('shadeSelectorSection').classList.add('hidden');
@@ -5996,12 +6027,13 @@ function renderRateList() {
             document.body.style.overflow = 'hidden';
         }
 
-       function selectShade(shadeId) {
+        function selectShade(shadeId) {
             currentSelectedShadeId = shadeId;
             const p = products.find(x => x.id === currentOpenProductId);
             const shade = p.shades.find(s => s.id === shadeId);
+            const shadeOos = isShadeOutOfStock(p, shade);
 
-            document.getElementById('pdSelectedShadeName').innerText = shade.name;
+            document.getElementById('pdSelectedShadeName').innerText = shade.name + (shadeOos ? " (Out of Stock)" : "");
 
             if(p.shades.length > 1) {
                 p.shades.forEach(s => document.getElementById(`swatch-${s.id}`).classList.remove('shade-active'));
@@ -6016,13 +6048,13 @@ function renderRateList() {
                     el.classList.remove('hidden');
                     el.onclick = function() {
                         const mainImg = document.getElementById('pdMainImg');
-                        if (mainImg.src === el.src) return; // Same photo par tap ho toh count na badhe
+                        if (mainImg.src === el.src) return;
 
                         mainImg.src = src;
                         [0,1,2].forEach(i => document.getElementById(`pdThumb${i}`).classList.replace('border-brand-900', 'border-transparent'));
                         el.classList.replace('border-transparent', 'border-brand-900');
 
-                        trackImageChangeAd(); // Har 3rd image change par ad
+                        trackImageChangeAd();
                     };
                 } else {
                     el.classList.add('hidden');
@@ -6035,20 +6067,39 @@ function renderRateList() {
             [0,1,2].forEach(i => document.getElementById(`pdThumb${i}`).classList.replace('border-brand-900', 'border-transparent'));
             document.getElementById('pdThumb0').classList.replace('border-transparent', 'border-brand-900');
 
-            // ✨ NAYA PRICE UPDATE KARNE KA CODE ✨
             const activePrice = shade.price ? shade.price : p.price;
             const activeOldPrice = shade.oldPrice ? shade.oldPrice : p.oldPrice;
 
             document.getElementById('pdPrice').innerText = "₹" + activePrice;
             document.getElementById('pdOldPrice').innerText = "₹" + activeOldPrice;
             
-            // Discount tag update
-            document.getElementById('pdDiscountTag').innerText = Math.round(((activeOldPrice - activePrice) / activeOldPrice) * 100) + "% OFF";
+            const discountTag = document.getElementById('pdDiscountTag');
+            if (shadeOos) {
+                discountTag.innerText = "OUT OF STOCK";
+                discountTag.classList.remove('bg-emerald-600');
+                discountTag.classList.add('bg-red-600');
+            } else {
+                discountTag.innerText = Math.round(((activeOldPrice - activePrice) / activeOldPrice) * 100) + "% OFF";
+                discountTag.classList.remove('bg-red-600');
+                discountTag.classList.add('bg-emerald-600');
+            }
 
             updatePdActionBtn();
         }
+
         function updatePdActionBtn() {
             const container = document.getElementById('pdActionContainer');
+            const p = products.find(x => x.id === currentOpenProductId);
+            const s = p ? p.shades.find(x => x.id === currentSelectedShadeId) : null;
+
+            if (p && s && isShadeOutOfStock(p, s)) {
+                container.innerHTML = `
+                    <button disabled class="w-full bg-gray-200 text-gray-500 border border-gray-300 font-extrabold py-3.5 rounded-2xl cursor-not-allowed flex items-center justify-center space-x-2">
+                        <i class="fas fa-ban"></i> <span class="text-sm uppercase tracking-wider">Out of Stock</span>
+                    </button>`;
+                return;
+            }
+
             const qty = cart[currentSelectedShadeId] ? cart[currentSelectedShadeId].quantity : 0;
             
             if(qty > 0) {
@@ -6159,9 +6210,12 @@ function renderRateList() {
 
         function updateCart(event, productId, shadeId, change) {
             if(event) event.stopPropagation(); 
+            const p = products.find(x => x.id === productId);
+            const s = p ? p.shades.find(x => x.id === shadeId) : null;
+            if (!p || !s) return;
+            if (change > 0 && isShadeOutOfStock(p, s)) return;
+
             if (!cart[shadeId]) {
-                const p = products.find(x => x.id === productId);
-                const s = p.shades.find(x => x.id === shadeId);
                 const activePrice = s.price ? s.price : p.price; 
                 
                 cart[shadeId] = { 
@@ -6728,7 +6782,6 @@ function renderRateList() {
             }
         }
 
-        // NAYA: Yeh function Android Studio khud run karega jab payment ka exact result pata chal jayega
         function handlePaymentResult(status) {
             if (status === "SUCCESS") {
                 document.getElementById('whatsappPromptOverlay').classList.remove('hidden');
@@ -6978,7 +7031,7 @@ function renderRateList() {
             }
         }
 
-window.onload = () => { 
+        window.onload = () => { 
             syncHeaderSpacer();
             wishlist = JSON.parse(localStorage.getItem('alKaynat_Wishlist') || '[]');
             updateWishlistBadge();
@@ -7000,10 +7053,8 @@ window.onload = () => {
             populateAddressModalFields();
             updateCartAddressDisplay();
             
-            // 1. Pehle main products turant load karega
             renderGrid(); 
             
-            // 2. Phir 1 second ruk kar background mein Rate List banayega (Hang hone se bachane ke liye)
             setTimeout(() => {
                 renderRateList(); 
             }, 1000);
